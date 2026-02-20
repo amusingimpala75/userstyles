@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 
 import puppeteer from 'puppeteer-core';
-import { writeFileSync } from 'fs';
+import { writeFileSync, mkdirSync } from 'fs';
+import { dirname, join } from 'path';
+import { createHash } from 'crypto';
+import prettier from 'prettier';
 
 const CHROMIUM_PATH = process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium';
 
-async function readDomAndStyles(url, options = {}) {
+async function readPageAndStyles(url, options = {}) {
   const browser = await puppeteer.launch({
     executablePath: CHROMIUM_PATH,
     headless: options.headless !== false,
@@ -25,88 +28,148 @@ async function readDomAndStyles(url, options = {}) {
       timeout: options.timeout || 30000
     });
     
-    console.log(`Reading DOM and styles...`);
+    console.log(`Reading page HTML and CSS files...`);
     
-    // Extract DOM structure and styles
-    const domData = await page.evaluate((selector) => {
-      const getComputedStylesForElement = (element) => {
-        const computed = window.getComputedStyle(element);
-        const styles = {};
-        
-        // Get all computed styles
-        for (let i = 0; i < computed.length; i++) {
-          const prop = computed[i];
-          styles[prop] = computed.getPropertyValue(prop);
+    // Get the full HTML content after page load
+    const html = await page.content();
+    
+    // Extract all CSS resources (both linked and inline)
+    const cssResources = await page.evaluate(() => {
+      const resources = [];
+      
+      // Get linked stylesheets
+      const linkElements = document.querySelectorAll('link[rel="stylesheet"]');
+      linkElements.forEach((link, index) => {
+        resources.push({
+          type: 'link',
+          href: link.href,
+          index,
+          media: link.media || '',
+          disabled: link.disabled || false
+        });
+      });
+      
+      // Get inline style tags
+      const styleElements = document.querySelectorAll('style');
+      styleElements.forEach((style, index) => {
+        resources.push({
+          type: 'inline',
+          content: style.textContent,
+          index,
+          media: style.media || '',
+          id: style.id || '',
+          className: style.className || ''
+        });
+      });
+      
+      return resources;
+    });
+    
+    // Fetch content for linked stylesheets
+    const cssFiles = [];
+    
+    for (const resource of cssResources) {
+      if (resource.type === 'link') {
+        try {
+          const response = await page.goto(resource.href, { 
+            waitUntil: 'networkidle2',
+            timeout: 10000 
+          });
+          const cssContent = await response.text();
+          
+          cssFiles.push({
+            type: 'external',
+            url: resource.href,
+            content: cssContent,
+            media: resource.media,
+            disabled: resource.disabled,
+            index: resource.index
+          });
+          
+          console.log(`✓ Fetched: ${resource.href}`);
+        } catch (error) {
+          console.log(`✗ Failed to fetch: ${resource.href} (${error.message})`);
+          cssFiles.push({
+            type: 'external',
+            url: resource.href,
+            content: '',
+            error: error.message,
+            media: resource.media,
+            disabled: resource.disabled,
+            index: resource.index
+          });
         }
-        
-        return styles;
-      };
-      
-      const getInlineStyles = (element) => {
-        const styles = {};
-        if (element.style && element.style.length > 0) {
-          for (let i = 0; i < element.style.length; i++) {
-            const prop = element.style[i];
-            styles[prop] = element.style.getPropertyValue(prop);
-          }
-        }
-        return styles;
-      };
-      
-      const extractElementData = (element, depth = 0, maxDepth = 10) => {
-        if (depth > maxDepth) return null;
-        
-        return {
-          tagName: element.tagName,
-          id: element.id || null,
-          classes: Array.from(element.classList),
-          attributes: Array.from(element.attributes).reduce((acc, attr) => {
-            acc[attr.name] = attr.value;
-            return acc;
-          }, {}),
-          inlineStyles: getInlineStyles(element),
-          computedStyles: getComputedStylesForElement(element),
-          children: Array.from(element.children).map(child => 
-            extractElementData(child, depth + 1, maxDepth)
-          ).filter(Boolean),
-          textContent: element.childNodes.length === 1 && 
-                       element.childNodes[0].nodeType === 3 ? 
-                       element.childNodes[0].textContent.trim() : null
-        };
-      };
-      
-      const root = selector ? document.querySelector(selector) : document.documentElement;
-      
-      if (!root) {
-        throw new Error(`Selector not found: ${selector}`);
+      } else if (resource.type === 'inline') {
+        cssFiles.push({
+          type: 'inline',
+          content: resource.content,
+          media: resource.media,
+          id: resource.id,
+          className: resource.className,
+          index: resource.index
+        });
       }
-      
-      return {
-        title: document.title,
-        url: window.location.href,
-        viewport: {
-          width: window.innerWidth,
-          height: window.innerHeight
-        },
-        stylesheets: Array.from(document.styleSheets).map(sheet => {
-          try {
-            return {
-              href: sheet.href,
-              rules: Array.from(sheet.cssRules || []).map(rule => rule.cssText)
-            };
-          } catch (e) {
-            // Cross-origin stylesheets may throw errors
-            return { href: sheet.href, rules: [], error: 'CORS blocked' };
-          }
-        }),
-        dom: extractElementData(root)
-      };
-    }, options.selector);
+    }
     
-    return { browser, page, domData };
+    // Navigate back to original page
+    await page.goto(url, { waitUntil: 'networkidle2' });
+    
+    return { 
+      browser, 
+      page, 
+      result: {
+        title: await page.title(),
+        url: page.url(),
+        html,
+        cssFiles
+      }
+    };
   } catch (error) {
     await browser.close();
     throw error;
+  }
+}
+
+// Format CSS using prettier
+async function formatCSS(css) {
+  try {
+    return await prettier.format(css, { 
+      parser: 'css',
+      printWidth: 100,
+      tabWidth: 2
+    });
+  } catch (error) {
+    console.warn(`Warning: CSS formatting failed: ${error.message}`);
+    return css; // Return unformatted CSS if formatting fails
+  }
+}
+
+// Generate a safe filename from a URL
+function urlToFilename(url, index) {
+  try {
+    const urlObj = new URL(url);
+    const pathname = urlObj.pathname;
+    const filename = pathname.split('/').filter(Boolean).pop() || 'stylesheet';
+    
+    // Clean up the filename
+    const cleaned = filename.replace(/[^a-zA-Z0-9.-]/g, '_');
+    
+    // If filename is too generic or empty, create one from hash
+    if (!cleaned || cleaned === '_' || cleaned.length < 3) {
+      const hash = createHash('md5').update(url).digest('hex').substring(0, 8);
+      return `${index}-${hash}.css`;
+    }
+    
+    // Ensure it has .css extension
+    if (!cleaned.endsWith('.css')) {
+      return `${index}-${cleaned}.css`;
+    }
+    
+    return `${index}-${cleaned}`;
+  } catch {
+    // If URL parsing fails, use hash
+    const hash = createHash('md5').update(url).digest('hex').substring(0, 8);
+    return `${index}-${hash}.css`;
   }
 }
 
@@ -118,35 +181,33 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`
 Usage: read-dom <url> [options]
 
-Navigate to a webpage and extract DOM structure and CSS styles.
+Navigate to a webpage and save the rendered HTML and all CSS files.
 
 Arguments:
   url                 URL to navigate to
 
 Options:
-  --selector=<sel>    CSS selector to start from (default: html)
-  --depth=<n>         Maximum depth to traverse (default: 10)
-  --output=<file>     Save output to JSON file
-  --pretty            Pretty-print JSON output
+  --output=<dir>      Save output to directory (default: current directory)
+  --html-file=<file>  Specify HTML output filename (default: index.html)
+  --css-dir=<dir>     Specify CSS output directory name (default: css)
   --headless=false    Run browser in non-headless mode (default: true)
   --width=<n>         Viewport width (default: 1920)
   --height=<n>        Viewport height (default: 1080)
   --wait-until=<type> Wait until condition (default: networkidle2)
+                      Options: load, domcontentloaded, networkidle0, networkidle2
   --timeout=<ms>      Navigation timeout in milliseconds (default: 30000)
   --help, -h          Show this help message
 
 Examples:
-  read-dom https://example.com
-  read-dom https://example.com --selector="main" --output=dom.json
-  read-dom https://example.com --pretty --depth=5
+  read-dom https://example.com --output=./example
+  read-dom https://example.com --output=./site --html-file=page.html
+  read-dom https://example.com --css-dir=stylesheets
 `);
     process.exit(0);
   }
   
   const url = args[0];
   const options = {
-    selector: args.find(a => a.startsWith('--selector='))?.split('=')[1] || null,
-    maxDepth: parseInt(args.find(a => a.startsWith('--depth='))?.split('=')[1]) || 10,
     viewport: {
       width: parseInt(args.find(a => a.startsWith('--width='))?.split('=')[1]) || 1920,
       height: parseInt(args.find(a => a.startsWith('--height='))?.split('=')[1]) || 1080
@@ -156,20 +217,88 @@ Examples:
     timeout: parseInt(args.find(a => a.startsWith('--timeout='))?.split('=')[1]) || 30000
   };
   
-  const outputFile = args.find(a => a.startsWith('--output='))?.split('=')[1];
-  const pretty = args.includes('--pretty');
+  const outputDir = args.find(a => a.startsWith('--output='))?.split('=')[1] || '.';
+  const htmlFilename = args.find(a => a.startsWith('--html-file='))?.split('=')[1] || 'index.html';
+  const cssDirName = args.find(a => a.startsWith('--css-dir='))?.split('=')[1] || 'css';
   
   try {
-    const { browser, page, domData } = await readDomAndStyles(url, options);
+    const { browser, page, result } = await readPageAndStyles(url, options);
     
-    const jsonOutput = pretty ? JSON.stringify(domData, null, 2) : JSON.stringify(domData);
-    
-    if (outputFile) {
-      writeFileSync(outputFile, jsonOutput);
-      console.log(`DOM data saved to: ${outputFile}`);
-    } else {
-      console.log(jsonOutput);
+    // Create output directory if needed
+    if (outputDir !== '.') {
+      mkdirSync(outputDir, { recursive: true });
     }
+    
+    // Save HTML file
+    const htmlPath = join(outputDir, htmlFilename);
+    writeFileSync(htmlPath, result.html);
+    console.log(`\n✓ HTML saved to: ${htmlPath}`);
+    
+    // Save CSS files
+    const cssDir = join(outputDir, cssDirName);
+    mkdirSync(cssDir, { recursive: true });
+    
+    let externalCount = 0;
+    let inlineCount = 0;
+    let errorCount = 0;
+    
+    for (const [idx, cssFile] of result.cssFiles.entries()) {
+      if (cssFile.type === 'external') {
+        if (cssFile.error) {
+          // Save error info
+          const filename = urlToFilename(cssFile.url, idx);
+          const errorPath = join(cssDir, filename.replace('.css', '.error.txt'));
+          const errorContent = `URL: ${cssFile.url}\nError: ${cssFile.error}\nMedia: ${cssFile.media}\nDisabled: ${cssFile.disabled}`;
+          writeFileSync(errorPath, errorContent);
+          errorCount++;
+        } else if (cssFile.content.trim()) {
+          const filename = urlToFilename(cssFile.url, idx);
+          const cssPath = join(cssDir, filename);
+          
+          // Add metadata as CSS comment
+          const header = `/*
+ * Source: ${cssFile.url}
+ * Media: ${cssFile.media || 'all'}
+ * Disabled: ${cssFile.disabled}
+ */
+
+`;
+          const formattedCSS = await formatCSS(cssFile.content);
+          writeFileSync(cssPath, header + formattedCSS);
+          externalCount++;
+        }
+      } else if (cssFile.type === 'inline') {
+        if (cssFile.content.trim()) {
+          const filename = cssFile.id 
+            ? `inline-${cssFile.id}.css`
+            : `inline-${idx}.css`;
+          
+          const cssPath = join(cssDir, filename);
+          
+          // Add metadata as CSS comment
+          const header = `/*
+ * Type: Inline style tag
+ * Index: ${idx}
+ * ID: ${cssFile.id || 'none'}
+ * Class: ${cssFile.className || 'none'}
+ * Media: ${cssFile.media || 'all'}
+ */
+
+`;
+          const formattedCSS = await formatCSS(cssFile.content);
+          writeFileSync(cssPath, header + formattedCSS);
+          inlineCount++;
+        }
+      }
+    }
+    
+    console.log(`\n✓ CSS files saved to: ${cssDir}`);
+    console.log(`  - External stylesheets: ${externalCount}`);
+    console.log(`  - Inline styles: ${inlineCount}`);
+    if (errorCount > 0) {
+      console.log(`  - Failed (error files created): ${errorCount}`);
+    }
+    console.log(`\nTotal: ${result.cssFiles.length} CSS resources found`);
     
     await browser.close();
   } catch (error) {
@@ -178,4 +307,4 @@ Examples:
   }
 }
 
-export { readDomAndStyles };
+export { readPageAndStyles };

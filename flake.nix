@@ -10,7 +10,7 @@
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       
-      perSystem = { config, self', inputs', pkgs, system, ... }: {
+      perSystem = { config, lib, self', inputs', pkgs, system, ... }: {
         packages = {
           default = self'.packages.webpage-tools;
           
@@ -20,7 +20,7 @@
             
             src = ./.;
             
-            npmDepsHash = "sha256-0v2411WGdzhmSsmWkxQXmS/23Xeh8gSzNmb5dJvAkRY=";
+            npmDepsHash = "sha256-feBRPqkYjNZUTBH5KKR8oZNsca5maZuaNxAHYw3j7Ew=";
             
             dontNpmBuild = true;
             

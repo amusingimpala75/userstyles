@@ -16,6 +16,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
+    "prettier": "^3.8.1",
     "puppeteer-core": "^22.0.0"
   }
 }
