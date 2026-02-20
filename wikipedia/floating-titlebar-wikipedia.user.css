@@ -1,0 +1,36 @@
+/* ==UserStyle==
+@name         Floating Titlebar Wikipedia
+@namespace    github.com/amusingimpala75/userstyles
+@version      1.0.2
+@description  Makes the Wikipedia top bar float and stay at the top when scrolling
+@author       amusingimpala75
+@homepageURL  https://github.com/amusingimpala75/userstyles
+@license      MIT
+@preprocessor stylus
+==/UserStyle== */
+
+@-moz-document domain("wikipedia.org") {
+  /* Make the header container fixed at the top */
+  .vector-header-container {
+    position: fixed !important;
+    top: 0 !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 1000 !important;
+    width: 100% !important;
+    max-width: 99rem !important;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
+    border-radius: 0 0 4px 4px !important;
+  }
+
+  /* Add padding to the body to prevent content from hiding under the fixed header */
+  body {
+    padding-top: 50px !important;
+  }
+
+  /* Adjust the page tools and TOC sidebar positions if needed */
+  .vector-sticky-header-start,
+  .vector-sticky-header-end {
+    z-index: 999 !important;
+  }
+}
