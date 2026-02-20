@@ -53,6 +53,32 @@ async function takeScreenshot(url, outputPath, options = {}) {
       await new Promise(resolve => setTimeout(resolve, options.waitTime));
     }
     
+    // Scroll page if requested
+    if (options.scrollY !== undefined || options.scrollTo) {
+      if (options.scrollTo) {
+        const scrollTarget = options.scrollTo.toLowerCase();
+        console.log(`Scrolling to: ${scrollTarget}`);
+        
+        await page.evaluate((target) => {
+          if (target === 'top') {
+            window.scrollTo(0, 0);
+          } else if (target === 'bottom') {
+            window.scrollTo(0, document.body.scrollHeight);
+          } else if (target === 'middle' || target === 'center') {
+            window.scrollTo(0, document.body.scrollHeight / 2);
+          }
+        }, scrollTarget);
+      } else if (options.scrollY !== undefined) {
+        console.log(`Scrolling ${options.scrollY}px vertically`);
+        await page.evaluate((scrollAmount) => {
+          window.scrollBy(0, scrollAmount);
+        }, options.scrollY);
+      }
+      
+      // Wait a bit for scroll to complete and any lazy-loaded content
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    
     console.log(`Taking screenshot: ${outputPath}`);
     
     const screenshotOptions = {
@@ -114,6 +140,8 @@ Options:
   --element=<selector>   Screenshot specific element only
   --wait-for=<selector>  Wait for selector to appear before screenshot
   --wait-time=<ms>       Additional wait time in milliseconds
+  --scroll=<n>           Scroll vertically by N pixels before screenshot
+  --scroll-to=<pos>      Scroll to position: top, middle/center, or bottom
   --wait-until=<type>    Wait until condition (default: networkidle2)
   --timeout=<ms>         Navigation timeout in milliseconds (default: 30000)
   --headless=false       Run browser in non-headless mode (default: true)
@@ -126,12 +154,19 @@ Examples:
   screenshot https://example.com element.png --element="main"
   screenshot https://example.com page.png --width=1280 --height=720
   screenshot https://example.com page.png --wait-for=".content" --wait-time=1000
+  screenshot https://example.com page.png --scroll=500
+  screenshot https://example.com page.png --scroll-to=bottom
+  screenshot https://example.com page.png --scroll-to=middle --full-page=false
 `);
     process.exit(0);
   }
   
   const url = args[0];
   const outputPath = args[1];
+  
+  const scrollArg = args.find(a => a.startsWith('--scroll='))?.split('=')[1];
+  const scrollToArg = args.find(a => a.startsWith('--scroll-to='))?.split('=')[1];
+  
   const options = {
     viewport: {
       width: parseInt(args.find(a => a.startsWith('--width='))?.split('=')[1]) || 1920,
@@ -144,6 +179,8 @@ Examples:
     elementSelector: args.find(a => a.startsWith('--element='))?.split('=')[1],
     waitForSelector: args.find(a => a.startsWith('--wait-for='))?.split('=')[1],
     waitTime: parseInt(args.find(a => a.startsWith('--wait-time='))?.split('=')[1]) || 0,
+    scrollY: scrollArg ? parseInt(scrollArg) : undefined,
+    scrollTo: scrollToArg,
     headless: args.find(a => a.startsWith('--headless='))?.split('=')[1] !== 'false',
     waitUntil: args.find(a => a.startsWith('--wait-until='))?.split('=')[1] || 'networkidle2',
     timeout: parseInt(args.find(a => a.startsWith('--timeout='))?.split('=')[1]) || 30000
