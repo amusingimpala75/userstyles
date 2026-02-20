@@ -1,0 +1,182 @@
+/* ==UserStyle==
+@name         Nord Wikipedia
+@namespace    github.com/amusingimpala75/userstyles
+@version      1.0.8
+@description  Nord color scheme for Wikipedia
+@author       amusingimpala75
+@homepageURL  https://github.com/amusingimpala75/userstyles
+@license      MIT
+@preprocessor stylus
+==/UserStyle== */
+
+@-moz-document domain("wikipedia.org") {
+  :root, .skin-invert, .notheme {
+    /* Nord Color Palette */
+    --nord0: #2e3440;
+    --nord1: #3b4252;
+    --nord2: #434c5e;
+    --nord3: #4c566a;
+    --nord4: #d8dee9;
+    --nord5: #e5e9f0;
+    --nord6: #eceff4;
+    --nord7: #8fbcbb;
+    --nord8: #88c0d0;
+    --nord9: #81a1c1;
+    --nord10: #5e81ac;
+    --nord11: #bf616a;
+    --nord12: #d08770;
+    --nord13: #ebcb8b;
+    --nord14: #a3be8c;
+    --nord15: #b48ead;
+
+    /* Text colors */
+    --color-base: var(--nord4);
+    --color-base-fixed: var(--nord4);
+    --color-base--hover: var(--nord5);
+    --color-emphasized: var(--nord6);
+    --color-subtle: var(--nord3);
+    --color-placeholder: var(--nord3);
+    --color-disabled: var(--nord3);
+    --color-disabled-emphasized: var(--nord3);
+    --color-inverted: var(--nord0);
+    --color-inverted-fixed: var(--nord0);
+    --color-progressive: var(--nord8);
+    --color-progressive--hover: var(--nord9);
+    --color-progressive--active: var(--nord10);
+    --color-progressive--focus: var(--nord8);
+    --color-destructive: var(--nord11);
+    --color-destructive--hover: var(--nord11);
+    --color-destructive--active: var(--nord11);
+    --color-destructive--focus: var(--nord8);
+    --color-visited: var(--nord15);
+    --color-visited--hover: var(--nord15);
+    --color-visited--active: var(--nord15);
+    --color-destructive--visited: var(--nord11);
+    --color-destructive--visited--hover: var(--nord11);
+    --color-destructive--visited--active: var(--nord11);
+    --color-error: var(--nord11);
+    --color-error--hover: var(--nord11);
+    --color-error--active: var(--nord11);
+    --color-warning: var(--nord13);
+    --color-success: var(--nord14);
+    --color-notice: var(--nord9);
+    --color-icon-error: var(--nord11);
+    --color-icon-warning: var(--nord13);
+    --color-icon-success: var(--nord14);
+    --color-icon-notice: var(--nord3);
+    --color-content-added: var(--nord14);
+    --color-content-removed: var(--nord11);
+    
+    /* Box shadows */
+    --box-shadow-color-base: var(--nord3);
+    --box-shadow-color-progressive--active: var(--nord10);
+    --box-shadow-color-progressive--focus: var(--nord8);
+    --box-shadow-color-progressive-selected: var(--nord8);
+    --box-shadow-color-progressive-selected--hover: var(--nord9);
+    --box-shadow-color-progressive-selected--active: var(--nord10);
+    --box-shadow-color-destructive--focus: var(--nord8);
+    --box-shadow-color-inverted: var(--nord6);
+    --box-shadow-color-alpha-base: rgba(46,52,64,0.3);
+    
+    /* Background colors */
+    --background-color-base: var(--nord0);
+    --background-color-base-fixed: var(--nord0);
+    --background-color-neutral: var(--nord1);
+    --background-color-neutral-subtle: var(--nord0);
+    --background-color-interactive: var(--nord2);
+    --background-color-interactive--hover: var(--nord3);
+    --background-color-interactive--active: var(--nord10);
+    --background-color-interactive-subtle: var(--nord1);
+    --background-color-interactive-subtle--hover: var(--nord2);
+    --background-color-interactive-subtle--active: var(--nord3);
+    --background-color-disabled: var(--nord2);
+    --background-color-disabled-subtle: var(--nord1);
+    --background-color-inverted: var(--nord6);
+    --background-color-progressive: var(--nord8);
+    --background-color-progressive--hover: var(--nord9);
+    --background-color-progressive--active: var(--nord10);
+    --background-color-progressive--focus: var(--nord8);
+    --background-color-progressive-subtle: var(--nord1);
+    --background-color-progressive-subtle--hover: var(--nord2);
+    --background-color-progressive-subtle--active: var(--nord3);
+    --background-color-destructive: var(--nord11);
+    --background-color-destructive--hover: var(--nord11);
+    --background-color-destructive--active: var(--nord11);
+    --background-color-destructive--focus: var(--nord8);
+    --background-color-destructive-subtle: rgba(191,97,106,0.2);
+    --background-color-destructive-subtle--hover: rgba(191,97,106,0.3);
+    --background-color-destructive-subtle--active: rgba(191,97,106,0.4);
+    --background-color-error: var(--nord11);
+    --background-color-error--hover: var(--nord11);
+    --background-color-error--active: var(--nord11);
+    --background-color-error-subtle: rgba(191,97,106,0.2);
+    --background-color-error-subtle--hover: rgba(191,97,106,0.3);
+    --background-color-error-subtle--active: rgba(191,97,106,0.4);
+    --background-color-warning-subtle: rgba(235,203,139,0.2);
+    --background-color-success-subtle: rgba(163,190,140,0.2);
+    --background-color-notice-subtle: var(--nord1);
+    --background-color-content-added: rgba(163,190,140,0.3);
+    --background-color-content-removed: rgba(191,97,106,0.3);
+    --background-color-target-text: rgba(235,203,139,0.3);
+    --background-color-backdrop-light: rgba(216,222,233,0.65);
+    --background-color-backdrop-dark: rgba(46,52,64,0.65);
+    --background-color-button-quiet--hover: rgba(136,192,208,0.1);
+    --background-color-button-quiet--active: rgba(136,192,208,0.2);
+    --background-color-input-binary--checked: var(--nord8);
+    --background-color-tab-list-item-framed--hover: rgba(76,86,106,0.3);
+    --background-color-tab-list-item-framed--active: rgba(76,86,106,0.5);
+    
+    /* Border colors */
+    --border-color-base: var(--nord3);
+    --border-color-emphasized: var(--nord4);
+    --border-color-subtle: var(--nord2);
+    --border-color-muted: var(--nord1);
+    --border-color-interactive: var(--nord3);
+    --border-color-interactive--hover: var(--nord8);
+    --border-color-interactive--active: var(--nord10);
+    --border-color-disabled: var(--nord2);
+    --border-color-inverted: var(--nord6);
+    --border-color-inverted-fixed: var(--nord6);
+    --border-color-progressive: var(--nord8);
+    --border-color-progressive--hover: var(--nord9);
+    --border-color-progressive--active: var(--nord10);
+    --border-color-progressive--focus: var(--nord8);
+    --border-color-destructive: var(--nord11);
+    --border-color-destructive--hover: var(--nord11);
+    --border-color-destructive--active: var(--nord11);
+    --border-color-destructive--focus: var(--nord8);
+    --border-color-error: var(--nord11);
+    --border-color-error--hover: var(--nord11);
+    --border-color-error--active: var(--nord11);
+    --border-color-warning: var(--nord13);
+    --border-color-warning--hover: var(--nord13);
+    --border-color-warning--active: var(--nord13);
+    --border-color-success: var(--nord14);
+    --border-color-notice: var(--nord3);
+    --border-color-content-added: var(--nord14);
+    --border-color-content-removed: var(--nord11);
+    --border-color-divider: var(--nord3);
+    --outline-color-progressive--focus: var(--nord8);
+    
+    /* Input colors */
+    --accent-color-base: var(--nord8);
+    --color-base--subtle: var(--nord3);
+  }
+
+  .vector-header-container, .vector-header, /* Title bar*/
+  .hidden-title.skin-nightmode-reset-color { /* Screenshot part of infobox */
+    background-color: var(--nord3) !important;
+  }
+
+  .infobox {
+    color: var(--nord4) !important;
+  }
+
+  .navbox,
+  .noprint.metadata.sister-bar,
+  .navbox-title,
+  .navbox-list,
+  .navbox-group {
+    background-color: var(--nord2) !important;
+  }
+}

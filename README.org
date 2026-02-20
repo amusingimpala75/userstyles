@@ -1,0 +1,10 @@
+#+TITLE: Userstyles
+
+DISCLAIMER: some of the work here is AI-generated. If that
+is a problem for you, don't bother reading this.
+
+A collection of user styles, and a Pi skill to create styles.
+
+TODO:
+- [ ] Allow skill to fetch DOM
+- [ ] Allow skill to view modified page in headless chrome
